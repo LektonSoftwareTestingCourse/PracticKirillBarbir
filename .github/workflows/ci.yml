@@ -99,6 +99,50 @@ jobs:
         name: jacoco-report-${{ matrix.service }}
         path: services/${{ matrix.service }}/target/site/jacoco/
 
+    - name: Restore Allure history cache
+      if: always()
+      uses: actions/cache@v4
+      with:
+        path: allure-history-${{ matrix.service }}
+        key: allure-history-${{ matrix.service }}-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: |
+          allure-history-${{ matrix.service }}-${{ github.ref_name }}-
+
+    - name: Restore history into results
+      if: always()
+      run: |
+        if [ -d "services/${{ matrix.service }}/target/allure-results" ] && [ -d "allure-history-${{ matrix.service }}" ]; then
+          mkdir -p "services/${{ matrix.service }}/target/allure-results/history"
+          cp -r "allure-history-${{ matrix.service }}/." "services/${{ matrix.service }}/target/allure-results/history/" 2>/dev/null || true
+        fi
+
+    - name: Generate Allure report
+      if: always()
+      run: |
+        if [ -d "services/${{ matrix.service }}/target/allure-results" ]; then
+          mvn -f services/pom.xml -P${{ matrix.service }} -pl ${{ matrix.service }} allure:report
+          mkdir -p "allure-history-${{ matrix.service }}"
+          cp -r "services/${{ matrix.service }}/target/site/allure-maven-plugin/history/." "allure-history-${{ matrix.service }}/" 2>/dev/null || true
+        fi
+
+    - name: Upload Allure report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: allure-report-${{ matrix.service }}
+        path: services/${{ matrix.service }}/target/site/allure-maven-plugin
+        if-no-files-found: ignore
+        retention-days: 30
+
+    - name: Upload Allure history
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: allure-history-${{ matrix.service }}
+        path: services/${{ matrix.service }}/target/site/allure-maven-plugin/history
+        if-no-files-found: ignore
+        retention-days: 30
+
   frontend-dashboard:
     runs-on: ubuntu-latest
     needs: base-lint
@@ -141,3 +185,47 @@ jobs:
 
     - name: Run API tests
       run: mvn -f services/pom.xml -Papi-tests -pl api-tests -am test
+
+    - name: Restore Allure history cache
+      if: always()
+      uses: actions/cache@v4
+      with:
+        path: allure-history-api-tests
+        key: allure-history-api-tests-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: |
+          allure-history-api-tests-${{ github.ref_name }}-
+
+    - name: Restore history into results
+      if: always()
+      run: |
+        if [ -d "services/api-tests/target/allure-results" ] && [ -d "allure-history-api-tests" ]; then
+          mkdir -p "services/api-tests/target/allure-results/history"
+          cp -r "allure-history-api-tests/." "services/api-tests/target/allure-results/history/" 2>/dev/null || true
+        fi
+
+    - name: Generate Allure report
+      if: always()
+      run: |
+        if [ -d "services/api-tests/target/allure-results" ]; then
+          mvn -f services/pom.xml -Papi-tests -pl api-tests allure:report
+          mkdir -p "allure-history-api-tests"
+          cp -r "services/api-tests/target/site/allure-maven-plugin/history/." "allure-history-api-tests/" 2>/dev/null || true
+        fi
+
+    - name: Upload Allure report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: allure-report-api-tests
+        path: services/api-tests/target/site/allure-maven-plugin
+        if-no-files-found: ignore
+        retention-days: 30
+
+    - name: Upload Allure history
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: allure-history-api-tests
+        path: services/api-tests/target/site/allure-maven-plugin/history
+        if-no-files-found: ignore
+        retention-days: 30

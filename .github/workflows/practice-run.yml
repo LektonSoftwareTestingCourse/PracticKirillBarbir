@@ -165,6 +165,50 @@ jobs:
     - name: Run E2E tests
       run: mvn -f services/pom.xml -Pe2e-tests -pl e2e-tests -am checkstyle:check test
 
+    - name: Restore Allure history cache
+      if: always()
+      uses: actions/cache@v4
+      with:
+        path: allure-history-e2e
+        key: allure-history-e2e-${{ github.ref_name }}-${{ github.run_id }}
+        restore-keys: |
+          allure-history-e2e-${{ github.ref_name }}-
+
+    - name: Restore history into results
+      if: always()
+      run: |
+        if [ -d "services/e2e-tests/target/allure-results" ] && [ -d "allure-history-e2e" ]; then
+          mkdir -p "services/e2e-tests/target/allure-results/history"
+          cp -r "allure-history-e2e/." "services/e2e-tests/target/allure-results/history/" 2>/dev/null || true
+        fi
+
+    - name: Generate Allure report
+      if: always()
+      run: |
+        if [ -d "services/e2e-tests/target/allure-results" ]; then
+          mvn -f services/pom.xml -Pe2e-tests -pl e2e-tests allure:report
+          mkdir -p "allure-history-e2e"
+          cp -r "services/e2e-tests/target/site/allure-maven-plugin/history/." "allure-history-e2e/" 2>/dev/null || true
+        fi
+
+    - name: Upload Allure report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: allure-report-e2e
+        path: services/e2e-tests/target/site/allure-maven-plugin
+        if-no-files-found: ignore
+        retention-days: 30
+
+    - name: Upload Allure history
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: allure-history-e2e
+        path: services/e2e-tests/target/site/allure-maven-plugin/history
+        if-no-files-found: ignore
+        retention-days: 30
+
     - name: Show logs on failure
       if: failure()
       run: docker compose logs --tail=100
